@@ -1,0 +1,969 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>谁是幸运羊 · 幸运大抽奖</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body { height: 100%; }
+
+  body {
+    min-height: 100vh;
+    display: flex;
+    padding: 30px 18px 42px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI",
+                 "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    color: #ffeec4;
+    background:
+      radial-gradient(circle at 50% -12%, #c92020 0%, transparent 56%),
+      radial-gradient(circle at 50% 112%, #7d0d0d 0%, transparent 60%),
+      linear-gradient(180deg, #6d0d0d 0%, #3a0505 100%);
+    overflow-x: hidden;
+  }
+
+  /* 背景暗纹 */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: radial-gradient(rgba(255, 200, 90, .085) 1px, transparent 1px);
+    background-size: 26px 26px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* 背景飘落金币 */
+  .bg-coin {
+    position: fixed;
+    top: -40px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 32% 26%, #fff8d0, #ffdd63 38%, #d99a12 76%, #a56a05 100%);
+    pointer-events: none;
+    z-index: 0;
+    animation: bgFall linear infinite;
+    opacity: .16;
+  }
+  @keyframes bgFall {
+    0%   { transform: translateY(-12vh) rotate(0deg); opacity: 0; }
+    14%  { opacity: .2; }
+    86%  { opacity: .2; }
+    100% { transform: translateY(114vh) rotate(360deg); opacity: 0; }
+  }
+
+  .page {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 1180px;
+    margin: auto;
+  }
+
+  /* ---------------- 头部 ---------------- */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 26px;
+    margin-bottom: 26px;
+  }
+
+  .title-wrap { text-align: center; }
+
+  h1 {
+    font-size: clamp(28px, 5.4vw, 46px);
+    font-weight: 900;
+    letter-spacing: .14em;
+    line-height: 1.18;
+    background: linear-gradient(180deg, #fffbe0 0%, #ffd24d 46%, #d98800 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 4px 18px rgba(255, 170, 40, .58));
+  }
+
+  .sub {
+    margin-top: 10px;
+    font-size: 13px;
+    letter-spacing: .1em;
+    color: rgba(255, 225, 160, .68);
+  }
+
+  /* 灯笼 */
+  .lantern {
+    position: relative;
+    width: 44px;
+    height: 76px;
+    flex-shrink: 0;
+    transform-origin: top center;
+    animation: swing 3.6s ease-in-out infinite;
+  }
+  .lantern:nth-of-type(1) { animation-delay: -.6s; }
+  @keyframes swing {
+    0%, 100% { transform: rotate(-4deg); }
+    50%      { transform: rotate(4deg); }
+  }
+  .lantern-cap {
+    position: absolute;
+    left: 50%;
+    top: 0;
+    width: 20px;
+    height: 6px;
+    margin-left: -10px;
+    border-radius: 3px;
+    background: linear-gradient(#ffe08a, #c98a10);
+    box-shadow: 0 0 10px rgba(255, 200, 80, .65);
+  }
+  .lantern-cap.bottom { top: auto; bottom: 16px; }
+  .lantern-body {
+    position: absolute;
+    left: 0;
+    top: 6px;
+    width: 44px;
+    height: 50px;
+    border-radius: 50% / 44%;
+    background: radial-gradient(circle at 35% 30%, #ff8a72 0%, #e02020 45%, #9a0000 100%);
+    box-shadow: 0 0 26px rgba(255, 70, 40, .55), inset 0 0 16px rgba(255, 210, 130, .55);
+    overflow: hidden;
+  }
+  .lantern-body::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(90deg, transparent 0 6px, rgba(255, 220, 150, .18) 6px 7px);
+  }
+  .lantern-tassel {
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    width: 3px;
+    height: 16px;
+    margin-left: -1.5px;
+    border-radius: 2px;
+    background: linear-gradient(#ffd76a, #b8860b);
+    box-shadow: 0 0 8px rgba(255, 200, 80, .7);
+  }
+
+  /* ---------------- 奖项网格 ---------------- */
+  .prizes {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    align-items: start;
+  }
+
+  .prize-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 11px;
+    padding: 20px 15px 18px;
+    border-radius: 20px;
+    border: 2px solid rgba(255, 205, 95, .42);
+    background: linear-gradient(160deg, rgba(255, 210, 100, .13), rgba(110, 8, 8, .38));
+    box-shadow: 0 0 0 1px rgba(255, 225, 150, .12) inset, 0 18px 40px rgba(0, 0, 0, .45);
+    transition: box-shadow .3s ease, border-color .3s ease;
+  }
+
+  .prize-card.top-prize {
+    border-color: rgba(255, 232, 150, .85);
+    background: linear-gradient(160deg, rgba(255, 218, 105, .24), rgba(140, 12, 12, .42));
+    box-shadow: 0 0 0 1px rgba(255, 235, 170, .25) inset,
+                0 0 36px rgba(255, 190, 60, .28),
+                0 18px 40px rgba(0, 0, 0, .45);
+  }
+
+  .prize-card.rolling {
+    z-index: 40;
+    border-color: rgba(255, 232, 150, 1);
+    box-shadow: 0 0 0 2px rgba(255, 220, 130, .85),
+                0 0 48px rgba(255, 185, 55, .55),
+                0 18px 40px rgba(0, 0, 0, .45);
+  }
+
+  .prize-name {
+    padding: 5px 17px;
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: .16em;
+    color: #fff0c2;
+    border-radius: 999px;
+    background: linear-gradient(135deg, rgba(255, 195, 60, .38), rgba(255, 120, 60, .26));
+    border: 1px solid rgba(255, 215, 120, .55);
+    text-shadow: 0 2px 8px rgba(0, 0, 0, .55);
+    white-space: nowrap;
+  }
+  .top-prize .prize-name {
+    background: linear-gradient(135deg, rgba(255, 225, 120, .55), rgba(255, 140, 50, .38));
+    border-color: rgba(255, 235, 170, .9);
+    box-shadow: 0 0 18px rgba(255, 190, 60, .4);
+  }
+
+  .prize-number {
+    min-height: 62px;
+    font-size: 62px;
+    font-weight: 900;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    background: linear-gradient(180deg, #fff9d8 0%, #ffd152 46%, #e39a12 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 4px 12px rgba(255, 175, 35, .5));
+    user-select: none;
+  }
+  .prize-number.pop {
+    animation: pop .48s cubic-bezier(.34, 1.56, .64, 1);
+  }
+  @keyframes pop {
+    0%   { transform: scale(1); }
+    40%  { transform: scale(1.22); }
+    100% { transform: scale(1); }
+  }
+
+  /* ---------------- 奖池头部 ---------------- */
+  .pool-head {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 2px;
+  }
+  .pool-label {
+    font-size: 12px;
+    letter-spacing: .16em;
+    color: rgba(255, 225, 160, .62);
+  }
+  .pool-clear {
+    padding: 3px 11px;
+    font-family: inherit;
+    font-size: 11px;
+    letter-spacing: .06em;
+    color: #ffd98a;
+    background: rgba(255, 215, 120, .1);
+    border: 1px solid rgba(255, 215, 120, .3);
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background .2s ease, transform .15s ease;
+  }
+  .pool-clear:hover { background: rgba(255, 215, 120, .24); }
+  .pool-clear:active { transform: scale(.94); }
+  .pool-tag {
+    padding: 3px 11px;
+    font-size: 11px;
+    letter-spacing: .06em;
+    color: rgba(255, 225, 160, .55);
+    border: 1px dashed rgba(255, 215, 120, .3);
+    border-radius: 999px;
+  }
+
+  /* ---------------- 奖池 ---------------- */
+  .pool {
+    width: 100%;
+    height: 138px;
+    padding: 9px;
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    justify-content: center;
+    gap: 6px;
+    overflow-y: auto;
+    border-radius: 13px;
+    background: rgba(0, 0, 0, .27);
+    border: 1px solid rgba(255, 215, 120, .17);
+    box-shadow: inset 0 2px 12px rgba(0, 0, 0, .5);
+  }
+  .pool::-webkit-scrollbar { width: 6px; }
+  .pool::-webkit-scrollbar-track { background: transparent; }
+  .pool::-webkit-scrollbar-thumb {
+    background: rgba(255, 205, 95, .32);
+    border-radius: 3px;
+  }
+
+  .pool-coin {
+    width: 34px;
+    height: 34px;
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    color: #6b3d00;
+    border-radius: 50%;
+    background: radial-gradient(circle at 32% 26%, #fff8d0 0%, #ffdd63 34%, #f0b020 62%, #b97800 88%);
+    box-shadow: 0 0 10px rgba(255, 200, 70, .5), inset 0 0 0 1.5px rgba(255, 245, 200, .72);
+    text-shadow: 0 1px 0 rgba(255, 245, 200, .6);
+  }
+  .pool-coin.pop { animation: coinIn .38s cubic-bezier(.34, 1.56, .64, 1) both; }
+  @keyframes coinIn {
+    from { transform: scale(.2) rotate(-45deg); opacity: 0; }
+    to   { transform: scale(1) rotate(0deg); opacity: 1; }
+  }
+
+  .pool-coin.hit {
+    animation: hitPulse .95s ease both;
+    box-shadow: 0 0 0 3px #fff3b0,
+                0 0 28px rgba(255, 210, 80, .95),
+                inset 0 0 0 1.5px #fff;
+  }
+  @keyframes hitPulse {
+    0%   { transform: scale(1); }
+    34%  { transform: scale(1.42); }
+    68%  { transform: scale(.94); }
+    100% { transform: scale(1.14); }
+  }
+
+  .pool-empty {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    letter-spacing: .05em;
+    color: rgba(255, 225, 160, .34);
+    text-align: center;
+    padding: 0 10px;
+  }
+
+  .pool-static {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+    font-weight: 900;
+    letter-spacing: .08em;
+    font-variant-numeric: tabular-nums;
+    color: #ffd152;
+    text-shadow: 0 0 20px rgba(255, 190, 60, .55);
+  }
+
+  /* ---------------- 投币控制 ---------------- */
+  .pool-ctrl {
+    width: 100%;
+    display: flex;
+    gap: 6px;
+  }
+
+  .pool-input {
+    flex: 1;
+    min-width: 0;
+    padding: 9px 10px;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    text-align: center;
+    color: #ffe9b8;
+    background: rgba(0, 0, 0, .32);
+    border: 1px solid rgba(255, 215, 120, .3);
+    border-radius: 10px;
+    outline: none;
+    transition: border-color .2s ease, box-shadow .2s ease;
+    -moz-appearance: textfield;
+  }
+  .pool-input::-webkit-outer-spin-button,
+  .pool-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .pool-input::placeholder { color: rgba(255, 225, 160, .3); font-weight: 600; }
+  .pool-input:focus {
+    border-color: rgba(255, 215, 120, .85);
+    box-shadow: 0 0 0 3px rgba(255, 200, 80, .16);
+  }
+  .pool-input.shake { animation: shake .4s ease; border-color: #ff6b6b; }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20%      { transform: translateX(-5px); }
+    40%      { transform: translateX(5px); }
+    60%      { transform: translateX(-3px); }
+    80%      { transform: translateX(3px); }
+  }
+
+  .pool-btn {
+    flex: 0 0 auto;
+    padding: 9px 15px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: .08em;
+    color: #6b0d0d;
+    white-space: nowrap;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    background: linear-gradient(135deg, #ffe98a 0%, #ffb52e 58%, #e08a00 100%);
+    box-shadow: 0 6px 16px rgba(255, 160, 30, .32), inset 0 1px 0 rgba(255, 255, 255, .62);
+    transition: transform .15s ease, filter .2s ease, box-shadow .2s ease;
+  }
+  .pool-btn:hover { transform: translateY(-1px); filter: brightness(1.08); }
+  .pool-btn:active { transform: scale(.96); }
+
+  .pool-static-note {
+    width: 100%;
+    padding: 7px 0;
+    font-size: 12px;
+    text-align: center;
+    letter-spacing: .04em;
+    color: rgba(255, 225, 160, .52);
+  }
+
+  /* ---------------- 开奖按钮 ---------------- */
+  .draw-btn {
+    width: 100%;
+    padding: 12px;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: .16em;
+    color: #6b0d0d;
+    border: none;
+    border-radius: 12px;
+    cursor: pointer;
+    background: linear-gradient(135deg, #ffe98a 0%, #ffb52e 55%, #e08a00 100%);
+    box-shadow: 0 8px 20px rgba(255, 160, 30, .35), inset 0 1px 0 rgba(255, 255, 255, .65);
+    transition: transform .15s ease, box-shadow .2s ease, filter .2s ease;
+  }
+  .draw-btn:hover:not(:disabled) {
+    transform: translateY(-2px);
+    filter: brightness(1.07);
+    box-shadow: 0 12px 26px rgba(255, 170, 40, .5), inset 0 1px 0 rgba(255, 255, 255, .65);
+  }
+  .draw-btn:active:not(:disabled) { transform: translateY(0) scale(.97); }
+  .draw-btn:disabled { filter: grayscale(.45) brightness(.82); cursor: not-allowed; }
+
+  /* ---------------- 金币动画层 ---------------- */
+  .coin-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 5;
+  }
+
+  .coin-wrap {
+    position: absolute;
+    width: 26px;
+    height: 26px;
+    margin: -13px 0 0 -13px;
+    pointer-events: none;
+    will-change: transform, opacity;
+  }
+  .coin-wrap.jump { animation: coinJump 1.05s cubic-bezier(.3, .1, .5, 1) both; }
+  @keyframes coinJump {
+    0%   { transform: translate(0, 0) scale(.3); opacity: 0; }
+    12%  { opacity: 1; }
+    45%  { transform: translate(calc(var(--dx) * .55), -92px) scale(1.1); }
+    72%  { transform: translate(calc(var(--dx) * .9), -24px) scale(1); }
+    100% { transform: translate(var(--dx), 78px) scale(.72); opacity: 0; }
+  }
+
+  .coin-wrap.burst { animation: coinBurst .92s cubic-bezier(.15, .8, .35, 1) both; }
+  @keyframes coinBurst {
+    0%   { transform: translate(0, 0) scale(.3); opacity: 0; }
+    15%  { opacity: 1; }
+    60%  { transform: translate(calc(var(--tx) * .9), calc(var(--ty) * .9 - 16px)) scale(1.05); opacity: 1; }
+    100% { transform: translate(var(--tx), var(--ty)) scale(.55); opacity: 0; }
+  }
+
+  .coin {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    background: radial-gradient(circle at 32% 26%, #fff8d0 0%, #ffdd63 32%, #f0b020 58%, #b97800 82%, #8a5500 100%);
+    box-shadow: 0 0 12px rgba(255, 205, 70, .85), inset 0 0 0 1.5px rgba(255, 245, 200, .75);
+    animation: coinSpin .82s linear infinite;
+  }
+  .coin::after {
+    content: '';
+    position: absolute;
+    inset: 34%;
+    border-radius: 2px;
+    background: linear-gradient(160deg, #9a6608, #c98d15);
+    box-shadow: inset 0 0 0 1px rgba(255, 245, 200, .55);
+  }
+  @keyframes coinSpin {
+    from { transform: rotateY(0deg); }
+    to   { transform: rotateY(720deg); }
+  }
+
+  /* 飞行金币（投币动画） */
+  .flying-coin {
+    position: fixed;
+    width: 26px;
+    height: 26px;
+    margin: -13px 0 0 -13px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 32% 26%, #fff8d0 0%, #ffdd63 32%, #f0b020 58%, #b97800 82%, #8a5500 100%);
+    box-shadow: 0 0 16px rgba(255, 205, 70, .9), inset 0 0 0 1.5px rgba(255, 245, 200, .78);
+    z-index: 999;
+    pointer-events: none;
+    will-change: transform, opacity;
+  }
+
+  /* ---------------- 底部说明 ---------------- */
+  .footer-note {
+    margin-top: 22px;
+    text-align: center;
+    font-size: 12px;
+    line-height: 1.9;
+    letter-spacing: .04em;
+    color: rgba(255, 225, 160, .38);
+  }
+
+  /* ---------------- 响应式 ---------------- */
+  @media (max-width: 940px) {
+    .prizes { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width: 560px) {
+    .prizes { grid-template-columns: 1fr; }
+    .prize-number { font-size: 54px; min-height: 54px; }
+    .header { gap: 12px; }
+    .lantern { width: 34px; height: 60px; }
+    .lantern-body { width: 34px; height: 40px; }
+    .lantern-cap { width: 16px; margin-left: -8px; }
+    .lantern-tassel { height: 12px; }
+    .lantern-cap.bottom { bottom: 12px; }
+  }
+</style>
+</head>
+<body>
+
+  <div class="page">
+
+    <header class="header">
+      <div class="lantern">
+        <div class="lantern-cap"></div>
+        <div class="lantern-body"></div>
+        <div class="lantern-cap bottom"></div>
+        <div class="lantern-tassel"></div>
+      </div>
+
+      <div class="title-wrap">
+        <h1>谁是幸运羊</h1>
+        <p class="sub">🐑 金币入池 · 一抽定乾坤 🐑</p>
+      </div>
+
+      <div class="lantern">
+        <div class="lantern-cap"></div>
+        <div class="lantern-body"></div>
+        <div class="lantern-cap bottom"></div>
+        <div class="lantern-tassel"></div>
+      </div>
+    </header>
+
+    <main class="prizes" id="prizes"></main>
+
+    <p class="footer-note">
+      一等奖固定从 1 – 52 中随机抽取<br />
+      二等奖 / 三等奖 / 参与奖：先把号码投进奖池，再从奖池里开出幸运羊
+    </p>
+
+  </div>
+
+<script>
+  /* ============================================================
+     奖项配置
+     - type: 'random'  一等奖，固定 1–52 随机抽取
+     - type: 'pool'    二/三/参与奖，由用户投币填号，再从池中抽
+     ============================================================ */
+  const prizes = [
+    { key: 'first',  name: '一等奖', type: 'random', min: 1, max: 52, pool: [], rolling: false },
+    { key: 'second', name: '二等奖', type: 'pool',   pool: [], rolling: false },
+    { key: 'third',  name: '三等奖', type: 'pool',   pool: [], rolling: false },
+    { key: 'join',   name: '参与奖', type: 'pool',   pool: [], rolling: false }
+  ];
+
+  const MAX_POOL = 60;         // 单个奖池最多容纳的金币数
+  const prizesEl = document.getElementById('prizes');
+
+  /* ============================================================
+     均匀随机整数（优先使用加密级随机源 + 拒绝采样）
+     ============================================================ */
+  function randomInt(min, max) {
+    const range = max - min + 1;
+    if (range <= 1) return min;
+
+    if (window.crypto && window.crypto.getRandomValues) {
+      const limit = Math.floor(0x100000000 / range) * range;
+      const buf = new Uint32Array(1);
+      let x;
+      do {
+        window.crypto.getRandomValues(buf);
+        x = buf[0];
+      } while (x >= limit);
+      return min + (x % range);
+    }
+    return min + Math.floor(Math.random() * range);
+  }
+
+  function getCard(key) {
+    return prizesEl.querySelector(`.prize-card[data-key="${key}"]`);
+  }
+
+  function shake(el) {
+    el.classList.remove('shake');
+    void el.offsetWidth;
+    el.classList.add('shake');
+  }
+
+  /* ============================================================
+     渲染四张奖项卡片
+     ============================================================ */
+  function renderCards() {
+    prizesEl.innerHTML = '';
+
+    prizes.forEach((p, index) => {
+      const isPool = p.type === 'pool';
+      const card = document.createElement('div');
+      card.className = 'prize-card' + (isPool ? '' : ' top-prize');
+      card.dataset.key = p.key;
+
+      card.innerHTML = `
+        <div class="prize-name">${p.name}</div>
+        <div class="prize-number">?</div>
+
+        <div class="pool-head">
+          <span class="pool-label">奖池</span>
+          ${isPool
+            ? '<button class="pool-clear" type="button">清空</button>'
+            : '<span class="pool-tag">固定</span>'}
+        </div>
+
+        <div class="pool" data-role="pool"></div>
+
+        ${isPool ? `
+          <div class="pool-ctrl">
+            <input class="pool-input" type="number" inputmode="numeric"
+                   placeholder="号码" min="1" max="9999" />
+            <button class="pool-btn" type="button">投金币</button>
+          </div>
+        ` : `
+          <div class="pool-static-note">1 – 52 号 · 共 52 枚金币</div>
+        `}
+
+        <button class="draw-btn" type="button">开 奖</button>
+        <div class="coin-layer"></div>
+      `;
+
+      prizesEl.appendChild(card);
+
+      const poolEl = card.querySelector('.pool');
+
+      if (isPool) {
+        renderPool(index);
+        card.querySelector('.pool-btn').addEventListener('click', () => addCoin(index));
+        card.querySelector('.pool-clear').addEventListener('click', () => clearPool(index));
+        card.querySelector('.pool-input').addEventListener('keydown', e => {
+          if (e.key === 'Enter') addCoin(index);
+        });
+      } else {
+        poolEl.innerHTML = '<div class="pool-static">1 – 52</div>';
+      }
+
+      card.querySelector('.draw-btn').addEventListener('click', () => draw(index));
+    });
+  }
+
+  /* ============================================================
+     奖池渲染
+     ============================================================ */
+  function renderPool(index) {
+    const p = prizes[index];
+    const card = getCard(p.key);
+    const poolEl = card.querySelector('.pool');
+
+    if (p.type !== 'pool') return;
+
+    if (p.pool.length === 0) {
+      poolEl.innerHTML = '<div class="pool-empty">还没有金币<br />快投几枚进来吧</div>';
+      return;
+    }
+
+    poolEl.innerHTML = '';
+    p.pool.forEach(n => {
+      const coin = document.createElement('div');
+      coin.className = 'pool-coin';
+      coin.textContent = n;
+      poolEl.appendChild(coin);
+    });
+  }
+
+  /* 向奖池追加一枚金币（不整体重绘，避免已有金币闪动） */
+  function appendCoin(index, num) {
+    const p = prizes[index];
+    const card = getCard(p.key);
+    const poolEl = card.querySelector('.pool');
+
+    if (p.pool.length === 1) poolEl.innerHTML = '';
+
+    const coin = document.createElement('div');
+    coin.className = 'pool-coin pop';
+    coin.textContent = num;
+    poolEl.appendChild(coin);
+    poolEl.scrollTop = poolEl.scrollHeight;
+  }
+
+  /* ============================================================
+     投币
+     ============================================================ */
+  function addCoin(index) {
+    const p = prizes[index];
+    const card = getCard(p.key);
+    const input = card.querySelector('.pool-input');
+    const btn = card.querySelector('.pool-btn');
+    const poolEl = card.querySelector('.pool');
+
+    if (p.rolling) return;
+
+    const raw = input.value.trim();
+    const num = Number(raw);
+
+    /* 号码校验 */
+    if (raw === '' || !Number.isInteger(num) || num < 1 || num > 9999) {
+      shake(input);
+      input.focus();
+      return;
+    }
+
+    /* 奖池上限 */
+    if (p.pool.length >= MAX_POOL) {
+      shake(btn);
+      return;
+    }
+
+    /* 金币飞入奖池 */
+    flyCoin(btn, poolEl);
+
+    /* 立刻入池并落位 */
+    p.pool.push(num);
+    appendCoin(index, num);
+
+    input.value = '';
+    input.focus();
+  }
+
+  /* 金币从按钮飞向奖池 */
+  function flyCoin(fromEl, toEl) {
+    const from = fromEl.getBoundingClientRect();
+    const to = toEl.getBoundingClientRect();
+
+    const el = document.createElement('div');
+    el.className = 'flying-coin';
+    el.style.left = (from.left + from.width / 2) + 'px';
+    el.style.top = (from.top + from.height / 2) + 'px';
+    document.body.appendChild(el);
+
+    const dx = (to.left + to.width / 2) - (from.left + from.width / 2);
+    const dy = (to.top + to.height / 2) - (from.top + from.height / 2);
+
+    const anim = el.animate([
+      { transform: 'translate(0, 0) scale(.3) rotate(0deg)', opacity: 0, offset: 0 },
+      { transform: `translate(${dx * .45}px, ${dy * .45 - 78}px) scale(1.16) rotate(220deg)`,
+        opacity: 1, offset: .56 },
+      { transform: `translate(${dx}px, ${dy}px) scale(.45) rotate(400deg)`, opacity: .15, offset: 1 }
+    ], {
+      duration: 620,
+      easing: 'cubic-bezier(.35, .1, .45, 1)'
+    });
+
+    anim.onfinish = () => el.remove();
+    anim.oncancel = () => el.remove();
+  }
+
+  /* 清空奖池 */
+  function clearPool(index) {
+    const p = prizes[index];
+    if (p.rolling || p.pool.length === 0) return;
+
+    p.pool = [];
+    renderPool(index);
+
+    const card = getCard(p.key);
+    card.querySelector('.prize-number').textContent = '?';
+  }
+
+  /* ============================================================
+     卡片内的金币动画
+     ============================================================ */
+  function createCoin() {
+    const wrap = document.createElement('div');
+    wrap.className = 'coin-wrap';
+    const coin = document.createElement('div');
+    coin.className = 'coin';
+    wrap.appendChild(coin);
+    return wrap;
+  }
+
+  /* 开奖过程中：金币从下方连续向上跳跃 */
+  function spawnJumpCoins(card, count) {
+    const layer = card.querySelector('.coin-layer');
+
+    for (let i = 0; i < count; i++) {
+      const wrap = createCoin();
+      wrap.classList.add('jump');
+
+      wrap.style.left = (18 + Math.random() * 64) + '%';
+      wrap.style.top = '80%';
+      wrap.style.setProperty('--dx', ((Math.random() * 2 - 1) * 82).toFixed(1) + 'px');
+      wrap.style.animationDelay = (Math.random() * .1).toFixed(2) + 's';
+
+      layer.appendChild(wrap);
+      wrap.addEventListener('animationend', e => {
+        if (e.target === wrap) wrap.remove();
+      });
+    }
+  }
+
+  /* 结果定格瞬间：金币从数字中心向四周爆开 */
+  function spawnBurstCoins(card) {
+    const layer = card.querySelector('.coin-layer');
+    const total = 16;
+
+    for (let i = 0; i < total; i++) {
+      const wrap = createCoin();
+      wrap.classList.add('burst');
+
+      wrap.style.left = '50%';
+      wrap.style.top = '44%';
+
+      const angle = (Math.PI * 2 * i) / total + Math.random() * .5;
+      const dist = 72 + Math.random() * 92;
+
+      wrap.style.setProperty('--tx', (Math.cos(angle) * dist).toFixed(1) + 'px');
+      wrap.style.setProperty('--ty', (Math.sin(angle) * dist - 20).toFixed(1) + 'px');
+      wrap.style.animationDelay = (Math.random() * .12).toFixed(2) + 's';
+
+      layer.appendChild(wrap);
+      wrap.addEventListener('animationend', e => {
+        if (e.target === wrap) wrap.remove();
+      });
+    }
+  }
+
+  /* ============================================================
+     开奖主流程
+     ============================================================ */
+  function draw(index) {
+    const p = prizes[index];
+    if (p.rolling) return;
+
+    const card = getCard(p.key);
+    const numEl = card.querySelector('.prize-number');
+    const btn = card.querySelector('.draw-btn');
+    const poolEl = card.querySelector('.pool');
+
+    /* 奖池为空不能开奖 */
+    if (p.type === 'pool' && p.pool.length === 0) {
+      shake(poolEl);
+      return;
+    }
+
+    p.rolling = true;
+    card.classList.add('rolling');
+    btn.disabled = true;
+    btn.textContent = '开奖中…';
+    numEl.classList.remove('pop');
+
+    /* 清除上一次的中奖高亮 */
+    card.querySelectorAll('.pool-coin.hit').forEach(el => el.classList.remove('hit'));
+
+    const DURATION = 1500;      // 开奖动画总时长
+    const NUM_STEP = 55;        // 数字刷新间隔
+    const COIN_STEP = 92;       // 金币生成间隔
+
+    const start = performance.now();
+    let lastNumTime = 0;
+    let lastCoinTime = 0;
+
+    /* 滚动期间显示的预览号码 */
+    function preview() {
+      if (p.type === 'random') return randomInt(p.min, p.max);
+      return p.pool[randomInt(0, p.pool.length - 1)];
+    }
+
+    function frame(now) {
+      const t = now - start;
+
+      if (t - lastNumTime > NUM_STEP) {
+        lastNumTime = t;
+        numEl.textContent = preview();
+      }
+
+      if (t - lastCoinTime > COIN_STEP) {
+        lastCoinTime = t;
+        spawnJumpCoins(card, 1 + Math.floor(Math.random() * 2));
+      }
+
+      if (t < DURATION) {
+        requestAnimationFrame(frame);
+      } else {
+        finish();
+      }
+    }
+
+    requestAnimationFrame(frame);
+
+    function finish() {
+      /* 最终结果 */
+      const result = p.type === 'random'
+        ? randomInt(p.min, p.max)
+        : p.pool[randomInt(0, p.pool.length - 1)];
+
+      numEl.textContent = result;
+      numEl.classList.remove('pop');
+      void numEl.offsetWidth;
+      numEl.classList.add('pop');
+
+      p.rolling = false;
+      card.classList.remove('rolling');
+      btn.disabled = false;
+      btn.textContent = '开 奖';
+
+      spawnBurstCoins(card);
+
+      /* 奖池中的中奖金币高亮 */
+      if (p.type === 'pool') {
+        const coins = Array.from(poolEl.querySelectorAll('.pool-coin'));
+        const hit = coins.find(c => Number(c.textContent) === result);
+        if (hit) {
+          hit.classList.add('hit');
+          hit.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        }
+      }
+    }
+  }
+
+  /* ============================================================
+     背景飘落金币
+     ============================================================ */
+  function spawnBackgroundCoins() {
+    const total = 16;
+
+    for (let i = 0; i < total; i++) {
+      const coin = document.createElement('div');
+      coin.className = 'bg-coin';
+
+      const size = 10 + Math.random() * 12;
+      coin.style.width = size + 'px';
+      coin.style.height = size + 'px';
+      coin.style.left = (Math.random() * 100) + 'vw';
+      coin.style.animationDuration = (9 + Math.random() * 11).toFixed(1) + 's';
+      coin.style.animationDelay = (-Math.random() * 14).toFixed(1) + 's';
+
+      document.body.appendChild(coin);
+    }
+  }
+
+  /* ============================================================
+     初始化
+     ============================================================ */
+  renderCards();
+  spawnBackgroundCoins();
+</script>
+
+</body>
+</html>
