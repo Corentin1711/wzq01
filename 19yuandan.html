@@ -233,8 +233,14 @@
   }
   .pool-label {
     font-size: 12px;
-    letter-spacing: .16em;
+    letter-spacing: .1em;
     color: rgba(255, 225, 160, .62);
+  }
+  .pool-count {
+    color: #ffd152;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0;
   }
   .pool-clear {
     padding: 3px 11px;
@@ -250,19 +256,11 @@
   }
   .pool-clear:hover { background: rgba(255, 215, 120, .24); }
   .pool-clear:active { transform: scale(.94); }
-  .pool-tag {
-    padding: 3px 11px;
-    font-size: 11px;
-    letter-spacing: .06em;
-    color: rgba(255, 225, 160, .55);
-    border: 1px dashed rgba(255, 215, 120, .3);
-    border-radius: 999px;
-  }
 
   /* ---------------- 奖池 ---------------- */
   .pool {
     width: 100%;
-    height: 138px;
+    height: 150px;
     padding: 9px;
     display: flex;
     flex-wrap: wrap;
@@ -283,25 +281,41 @@
   }
 
   .pool-coin {
-    width: 34px;
-    height: 34px;
+    width: 36px;
+    height: 36px;
     flex: 0 0 auto;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 800;
     font-variant-numeric: tabular-nums;
     color: #6b3d00;
     border-radius: 50%;
+    cursor: pointer;
     background: radial-gradient(circle at 32% 26%, #fff8d0 0%, #ffdd63 34%, #f0b020 62%, #b97800 88%);
     box-shadow: 0 0 10px rgba(255, 200, 70, .5), inset 0 0 0 1.5px rgba(255, 245, 200, .72);
     text-shadow: 0 1px 0 rgba(255, 245, 200, .6);
+    transition: transform .16s ease, box-shadow .2s ease;
   }
+  .pool-coin:hover {
+    transform: translateY(-2px) scale(1.08);
+    box-shadow: 0 0 0 2px rgba(255, 140, 100, .85), 0 0 18px rgba(255, 110, 60, .65);
+  }
+
   .pool-coin.pop { animation: coinIn .38s cubic-bezier(.34, 1.56, .64, 1) both; }
   @keyframes coinIn {
     from { transform: scale(.2) rotate(-45deg); opacity: 0; }
     to   { transform: scale(1) rotate(0deg); opacity: 1; }
+  }
+
+  .pool-coin.removing {
+    animation: coinOut .28s ease both;
+    pointer-events: none;
+  }
+  @keyframes coinOut {
+    0%   { transform: scale(1); opacity: 1; }
+    100% { transform: scale(.15) rotate(60deg); opacity: 0; }
   }
 
   .pool-coin.hit {
@@ -309,6 +323,7 @@
     box-shadow: 0 0 0 3px #fff3b0,
                 0 0 28px rgba(255, 210, 80, .95),
                 inset 0 0 0 1.5px #fff;
+    cursor: default;
   }
   @keyframes hitPulse {
     0%   { transform: scale(1); }
@@ -324,24 +339,12 @@
     align-items: center;
     justify-content: center;
     font-size: 12px;
+    line-height: 1.7;
     letter-spacing: .05em;
     color: rgba(255, 225, 160, .34);
     text-align: center;
     padding: 0 10px;
-  }
-
-  .pool-static {
-    width: 100%;
-    height: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 24px;
-    font-weight: 900;
-    letter-spacing: .08em;
-    font-variant-numeric: tabular-nums;
-    color: #ffd152;
-    text-shadow: 0 0 20px rgba(255, 190, 60, .55);
+    pointer-events: none;
   }
 
   /* ---------------- 投币控制 ---------------- */
@@ -375,6 +378,7 @@
     box-shadow: 0 0 0 3px rgba(255, 200, 80, .16);
   }
   .pool-input.shake { animation: shake .4s ease; border-color: #ff6b6b; }
+  .pool-input.shake::placeholder { color: #ff8f8f; }
   @keyframes shake {
     0%, 100% { transform: translateX(0); }
     20%      { transform: translateX(-5px); }
@@ -401,15 +405,6 @@
   }
   .pool-btn:hover { transform: translateY(-1px); filter: brightness(1.08); }
   .pool-btn:active { transform: scale(.96); }
-
-  .pool-static-note {
-    width: 100%;
-    padding: 7px 0;
-    font-size: 12px;
-    text-align: center;
-    letter-spacing: .04em;
-    color: rgba(255, 225, 160, .52);
-  }
 
   /* ---------------- 开奖按钮 ---------------- */
   .draw-btn {
@@ -558,46 +553,68 @@
     <main class="prizes" id="prizes"></main>
 
     <p class="footer-note">
-      一等奖固定从 1 – 52 中随机抽取<br />
-      二等奖 / 三等奖 / 参与奖：先把号码投进奖池，再从奖池里开出幸运羊
+      四个奖项都可自由增减筹码，重复号码可以多次投币<br />
+      特等奖默认空池由您填号 · 其余奖项默认 1 – 52，可随时重置
     </p>
 
   </div>
 
 <script>
   /* ============================================================
+     筹码唯一编号
+     每个筹码有自己的 id，因此重复号码也能分别加入、分别移除
+     ============================================================ */
+  let coinSeq = 0;
+
+  function makeCoin(num) {
+    return { id: ++coinSeq, num };
+  }
+
+  function makeCoinList(nums) {
+    return nums.map(makeCoin);
+  }
+
+  function range(a, b) {
+    const arr = [];
+    for (let i = a; i <= b; i++) arr.push(i);
+    return arr;
+  }
+
+  /* ============================================================
      奖项配置
-     - type: 'random'  一等奖，固定 1–52 随机抽取
-     - type: 'pool'    二/三/参与奖，由用户投币填号，再从池中抽
+     - 特等奖：默认空池，由用户投币填号（1–9999）
+     - 二等奖 / 三等奖 / 参与奖：默认 1–52，可重置回 1–52
+     - 所有奖项都支持：投币加入 / 点击移除 / 清空或重置
+     - 重复号码允许重复加入
      ============================================================ */
   const prizes = [
-    { key: 'first',  name: '一等奖', type: 'random', min: 1, max: 52, pool: [], rolling: false },
-    { key: 'second', name: '二等奖', type: 'pool',   pool: [], rolling: false },
-    { key: 'third',  name: '三等奖', type: 'pool',   pool: [], rolling: false },
-    { key: 'join',   name: '参与奖', type: 'pool',   pool: [], rolling: false }
+    { key: 'grand',  name: '特等奖', pool: [],                  min: 1, max: 9999, resetTo: null,   rolling: false },
+    { key: 'second', name: '二等奖', pool: makeCoinList(range(1, 52)), min: 1, max: 52, resetTo: '1-52', rolling: false },
+    { key: 'third',  name: '三等奖', pool: makeCoinList(range(1, 52)), min: 1, max: 52, resetTo: '1-52', rolling: false },
+    { key: 'join',   name: '参与奖', pool: makeCoinList(range(1, 52)), min: 1, max: 52, resetTo: '1-52', rolling: false }
   ];
 
-  const MAX_POOL = 60;         // 单个奖池最多容纳的金币数
+  const MAX_POOL = 60;          // 单个奖池最多容纳的筹码数
   const prizesEl = document.getElementById('prizes');
 
   /* ============================================================
      均匀随机整数（优先使用加密级随机源 + 拒绝采样）
      ============================================================ */
   function randomInt(min, max) {
-    const range = max - min + 1;
-    if (range <= 1) return min;
+    const rangeLen = max - min + 1;
+    if (rangeLen <= 1) return min;
 
     if (window.crypto && window.crypto.getRandomValues) {
-      const limit = Math.floor(0x100000000 / range) * range;
+      const limit = Math.floor(0x100000000 / rangeLen) * rangeLen;
       const buf = new Uint32Array(1);
       let x;
       do {
         window.crypto.getRandomValues(buf);
         x = buf[0];
       } while (x >= limit);
-      return min + (x % range);
+      return min + (x % rangeLen);
     }
-    return min + Math.floor(Math.random() * range);
+    return min + Math.floor(Math.random() * rangeLen);
   }
 
   function getCard(key) {
@@ -617,9 +634,10 @@
     prizesEl.innerHTML = '';
 
     prizes.forEach((p, index) => {
-      const isPool = p.type === 'pool';
+      const isGrand = p.key === 'grand';
+
       const card = document.createElement('div');
-      card.className = 'prize-card' + (isPool ? '' : ' top-prize');
+      card.className = 'prize-card' + (isGrand ? ' top-prize' : '');
       card.dataset.key = p.key;
 
       card.innerHTML = `
@@ -627,23 +645,18 @@
         <div class="prize-number">?</div>
 
         <div class="pool-head">
-          <span class="pool-label">奖池</span>
-          ${isPool
-            ? '<button class="pool-clear" type="button">清空</button>'
-            : '<span class="pool-tag">固定</span>'}
+          <span class="pool-label">奖池 · <b class="pool-count">0</b> 枚</span>
+          <button class="pool-clear" type="button">${isGrand ? '清空' : '重置'}</button>
         </div>
 
         <div class="pool" data-role="pool"></div>
 
-        ${isPool ? `
-          <div class="pool-ctrl">
-            <input class="pool-input" type="number" inputmode="numeric"
-                   placeholder="号码" min="1" max="9999" />
-            <button class="pool-btn" type="button">投金币</button>
-          </div>
-        ` : `
-          <div class="pool-static-note">1 – 52 号 · 共 52 枚金币</div>
-        `}
+        <div class="pool-ctrl">
+          <input class="pool-input" type="number" inputmode="numeric"
+                 placeholder="${isGrand ? '号码' : '1–52'}"
+                 min="${p.min}" max="${p.max}" />
+          <button class="pool-btn" type="button">投金币</button>
+        </div>
 
         <button class="draw-btn" type="button">开 奖</button>
         <div class="coin-layer"></div>
@@ -651,21 +664,28 @@
 
       prizesEl.appendChild(card);
 
-      const poolEl = card.querySelector('.pool');
+      renderPool(index);
 
-      if (isPool) {
-        renderPool(index);
-        card.querySelector('.pool-btn').addEventListener('click', () => addCoin(index));
-        card.querySelector('.pool-clear').addEventListener('click', () => clearPool(index));
-        card.querySelector('.pool-input').addEventListener('keydown', e => {
-          if (e.key === 'Enter') addCoin(index);
-        });
-      } else {
-        poolEl.innerHTML = '<div class="pool-static">1 – 52</div>';
-      }
-
+      card.querySelector('.pool-btn').addEventListener('click', () => addCoin(index));
+      card.querySelector('.pool-clear').addEventListener('click', () => resetPool(index));
+      card.querySelector('.pool-input').addEventListener('keydown', e => {
+        if (e.key === 'Enter') addCoin(index);
+      });
       card.querySelector('.draw-btn').addEventListener('click', () => draw(index));
     });
+  }
+
+  /* ============================================================
+     创建单枚筹码元素
+     ============================================================ */
+  function makeCoinEl(index, item) {
+    const coin = document.createElement('div');
+    coin.className = 'pool-coin';
+    coin.dataset.id = item.id;
+    coin.textContent = item.num;
+    coin.title = '点击移除这枚筹码';
+    coin.addEventListener('click', () => removeCoin(index, item.id, coin));
+    return coin;
   }
 
   /* ============================================================
@@ -676,39 +696,24 @@
     const card = getCard(p.key);
     const poolEl = card.querySelector('.pool');
 
-    if (p.type !== 'pool') return;
+    card.querySelector('.pool-count').textContent = p.pool.length;
 
     if (p.pool.length === 0) {
-      poolEl.innerHTML = '<div class="pool-empty">还没有金币<br />快投几枚进来吧</div>';
+      poolEl.innerHTML = '<div class="pool-empty">奖池空空<br />快投几枚金币吧</div>';
       return;
     }
 
     poolEl.innerHTML = '';
-    p.pool.forEach(n => {
-      const coin = document.createElement('div');
-      coin.className = 'pool-coin';
-      coin.textContent = n;
-      poolEl.appendChild(coin);
-    });
+    p.pool.forEach(item => poolEl.appendChild(makeCoinEl(index, item)));
   }
 
-  /* 向奖池追加一枚金币（不整体重绘，避免已有金币闪动） */
-  function appendCoin(index, num) {
+  function updateCount(index) {
     const p = prizes[index];
-    const card = getCard(p.key);
-    const poolEl = card.querySelector('.pool');
-
-    if (p.pool.length === 1) poolEl.innerHTML = '';
-
-    const coin = document.createElement('div');
-    coin.className = 'pool-coin pop';
-    coin.textContent = num;
-    poolEl.appendChild(coin);
-    poolEl.scrollTop = poolEl.scrollHeight;
+    getCard(p.key).querySelector('.pool-count').textContent = p.pool.length;
   }
 
   /* ============================================================
-     投币
+     投币加入（允许重复号码）
      ============================================================ */
   function addCoin(index) {
     const p = prizes[index];
@@ -722,8 +727,8 @@
     const raw = input.value.trim();
     const num = Number(raw);
 
-    /* 号码校验 */
-    if (raw === '' || !Number.isInteger(num) || num < 1 || num > 9999) {
+    /* 号码合法性 */
+    if (raw === '' || !Number.isInteger(num) || num < p.min || num > p.max) {
       shake(input);
       input.focus();
       return;
@@ -738,12 +743,28 @@
     /* 金币飞入奖池 */
     flyCoin(btn, poolEl);
 
-    /* 立刻入池并落位 */
-    p.pool.push(num);
-    appendCoin(index, num);
+    const item = makeCoin(num);
+    p.pool.push(item);
+    appendCoin(index, item);
+    updateCount(index);
 
     input.value = '';
     input.focus();
+  }
+
+  /* 追加一枚筹码（不整体重绘，避免已有金币闪动） */
+  function appendCoin(index, item) {
+    const p = prizes[index];
+    const card = getCard(p.key);
+    const poolEl = card.querySelector('.pool');
+
+    const empty = poolEl.querySelector('.pool-empty');
+    if (empty) empty.remove();
+
+    const coin = makeCoinEl(index, item);
+    coin.classList.add('pop');
+    poolEl.appendChild(coin);
+    poolEl.scrollTop = poolEl.scrollHeight;
   }
 
   /* 金币从按钮飞向奖池 */
@@ -774,16 +795,50 @@
     anim.oncancel = () => el.remove();
   }
 
-  /* 清空奖池 */
-  function clearPool(index) {
+  /* ============================================================
+     点击筹码 → 移除（按唯一 id 定位，重复号码互不影响）
+     ============================================================ */
+  function removeCoin(index, id, el) {
     const p = prizes[index];
-    if (p.rolling || p.pool.length === 0) return;
+    if (p.rolling) return;
 
-    p.pool = [];
-    renderPool(index);
+    const i = p.pool.findIndex(item => item.id === id);
+    if (i === -1) return;
+
+    p.pool.splice(i, 1);
+    updateCount(index);
+
+    el.classList.remove('hit');
+    el.classList.add('removing');
 
     const card = getCard(p.key);
-    card.querySelector('.prize-number').textContent = '?';
+
+    setTimeout(() => {
+      el.remove();
+      const poolEl = card.querySelector('.pool');
+      if (p.pool.length === 0 && poolEl.querySelectorAll('.pool-coin').length === 0) {
+        poolEl.innerHTML = '<div class="pool-empty">奖池空空<br />快投几枚金币吧</div>';
+      }
+    }, 280);
+  }
+
+  /* ============================================================
+     清空 / 重置
+     - 特等奖：清空为空池
+     - 其余奖项：重置回 1–52
+     ============================================================ */
+  function resetPool(index) {
+    const p = prizes[index];
+    if (p.rolling) return;
+
+    if (p.resetTo === null) {
+      p.pool = [];
+    } else {
+      p.pool = makeCoinList(range(1, 52));
+    }
+
+    renderPool(index);
+    getCard(p.key).querySelector('.prize-number').textContent = '?';
   }
 
   /* ============================================================
@@ -845,7 +900,7 @@
   }
 
   /* ============================================================
-     开奖主流程
+     开奖主流程（所有奖项统一：从自己的奖池里随机抽一枚）
      ============================================================ */
   function draw(index) {
     const p = prizes[index];
@@ -857,7 +912,7 @@
     const poolEl = card.querySelector('.pool');
 
     /* 奖池为空不能开奖 */
-    if (p.type === 'pool' && p.pool.length === 0) {
+    if (p.pool.length === 0) {
       shake(poolEl);
       return;
     }
@@ -879,20 +934,16 @@
     let lastNumTime = 0;
     let lastCoinTime = 0;
 
-    /* 滚动期间显示的预览号码 */
-    function preview() {
-      if (p.type === 'random') return randomInt(p.min, p.max);
-      return p.pool[randomInt(0, p.pool.length - 1)];
-    }
-
     function frame(now) {
       const t = now - start;
 
+      /* 数字在奖池中随机跳动 */
       if (t - lastNumTime > NUM_STEP) {
         lastNumTime = t;
-        numEl.textContent = preview();
+        numEl.textContent = p.pool[randomInt(0, p.pool.length - 1)].num;
       }
 
+      /* 金币连续跳跃 */
       if (t - lastCoinTime > COIN_STEP) {
         lastCoinTime = t;
         spawnJumpCoins(card, 1 + Math.floor(Math.random() * 2));
@@ -908,10 +959,9 @@
     requestAnimationFrame(frame);
 
     function finish() {
-      /* 最终结果 */
-      const result = p.type === 'random'
-        ? randomInt(p.min, p.max)
-        : p.pool[randomInt(0, p.pool.length - 1)];
+      /* 抽中的是某一枚具体筹码（按 id 定位，重复号码也能准确高亮） */
+      const picked = p.pool[randomInt(0, p.pool.length - 1)];
+      const result = picked.num;
 
       numEl.textContent = result;
       numEl.classList.remove('pop');
@@ -925,14 +975,12 @@
 
       spawnBurstCoins(card);
 
-      /* 奖池中的中奖金币高亮 */
-      if (p.type === 'pool') {
-        const coins = Array.from(poolEl.querySelectorAll('.pool-coin'));
-        const hit = coins.find(c => Number(c.textContent) === result);
-        if (hit) {
-          hit.classList.add('hit');
-          hit.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-        }
+      /* 高亮被抽中的那一枚筹码 */
+      const coins = Array.from(poolEl.querySelectorAll('.pool-coin:not(.removing)'));
+      const hit = coins.find(c => Number(c.dataset.id) === picked.id);
+      if (hit) {
+        hit.classList.add('hit');
+        hit.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       }
     }
   }
